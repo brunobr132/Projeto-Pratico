@@ -44,29 +44,6 @@ typedef struct {
     bool encontrouPlayer;
 } InfoMapa;
 
-const char initialmapa[HEIGHT][WIDTH] = {
-    "########################################",
-    "# P         a            b             #",
-    "#                                   C  #",
-    "#   ######      #######      ######    #",
-    "#   ######      #######      ######    #",
-    "#   ######      #######      ######    #",
-    "#   ######      #######      ######    #",
-    "#      c           Z            a      #",
-    "##D#########D###########D##########D####",
-    "#     b                    Z           #",
-    "#   ######      #######      ######    #",
-    "#   ######      #######      ######    #",
-    "#   ######      #######      ######    #",
-    "#   ######      #######      ######    #",
-    "#   ######      #######      ######    #",
-    "#           c                          #",
-    "#                                      #",
-    "#  A                   B               #",
-    "#                                    S #",
-    "########################################"
-};
-
 static const char *ARQUIVOS_FASES[] = {
     "mapa1.txt",
     "mapa2.txt",
@@ -242,6 +219,7 @@ static void reiniciarEntidadesDoMapa(
     bool *vitoriaFase,
     bool *jogoConcluido,
     float *tempoRestanteFase,
+    int tempoLimiteSegundos,
     bool preservarProgresso
 ) {
     int vidasSalvas = player->vidas;
@@ -267,7 +245,7 @@ static void reiniciarEntidadesDoMapa(
     *gameOver = false;
     *vitoriaFase = false;
     *jogoConcluido = false;
-    *tempoRestanteFase = 240.0f;
+    *tempoRestanteFase = (float)tempoLimiteSegundos;
     *inicioCicloPortoes = (float)GetTime();
 }
 
@@ -294,26 +272,23 @@ static bool carregarFase(
 
     Mapa *mapaCarregado = carregarMapa(ARQUIVOS_FASES[numeroFase - 1]);
     if (!mapaCarregado) {
-        for (int i = 0; i < HEIGHT; i++) {
-            for (int j = 0; j < WIDTH; j++) {
-                mapa[i][j] = initialmapa[i][j];
-            }
-        }
-    } else {
-        for (int i = 0; i < HEIGHT; i++) {
-            for (int j = 0; j < WIDTH; j++) {
-                mapa[i][j] = mapaCarregado->celulas[i][j];
-            }
-        }
-        liberarMapa(mapaCarregado);
+        return false;
     }
 
+    for (int i = 0; i < HEIGHT; i++) {
+        for (int j = 0; j < WIDTH; j++) {
+            mapa[i][j] = mapaCarregado->celulas[i][j];
+        }
+    }
+
+    int tempoLimiteSegundos = mapaCarregado->tempoLimiteSegundos;
+    liberarMapa(mapaCarregado);
     *infoMapa = processarMapa(mapa);
     reiniciarEntidadesDoMapa(
         mapa, inicioCicloPortoes,
         player, kits, totalKits, kitsPendentes,
         zumbis, totalZumbis, gameOver, vitoriaFase, jogoConcluido,
-        tempoRestanteFase, preservarProgresso
+        tempoRestanteFase, tempoLimiteSegundos, preservarProgresso
     );
     return true;
 }
@@ -339,7 +314,7 @@ int main(void) {
     bool jogoConcluido = false;
     bool bloqueadoEmS = false;
     int faseAtual = 1;
-    float tempoRestanteFase = 240.0f;
+    float tempoRestanteFase = 0.0f;
 
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "RESIDENT EVIL");
     SetTargetFPS(60);
@@ -347,41 +322,50 @@ int main(void) {
     inicioCicloPortoes = (float)GetTime();
     SetRandomSeed((unsigned int)GetTime());
 
-    carregarFase(
+    if (!carregarFase(
         faseAtual, mapa, &inicioCicloPortoes, &infoMapa, &player, &kits, &totalKits, &kitsPendentes,
         &zumbis, &totalZumbis, &gameOver, &vitoriaFase, &jogoConcluido,
         &tempoRestanteFase, false
-    );
+    )) {
+        liberarKits(kits);
+        liberarZumbis(zumbis);
+        CloseAudioDevice();
+        CloseWindow();
+        return 1;
+    }
 
     while (!WindowShouldClose()) {
         if (IsKeyPressed(KEY_F1) ||
             (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyDown(KEY_LEFT_SHIFT) && IsKeyPressed(KEY_ONE))) {
-            faseAtual = 1;
-            carregarFase(
-                faseAtual, mapa, &inicioCicloPortoes, &infoMapa, &player, &kits, &totalKits, &kitsPendentes,
+            if (carregarFase(
+                1, mapa, &inicioCicloPortoes, &infoMapa, &player, &kits, &totalKits, &kitsPendentes,
                 &zumbis, &totalZumbis, &gameOver, &vitoriaFase, &jogoConcluido,
                 &tempoRestanteFase, false
-            );
+            )) {
+                faseAtual = 1;
+            }
         }
 
         if (IsKeyPressed(KEY_F2) ||
             (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyDown(KEY_LEFT_SHIFT) && IsKeyPressed(KEY_TWO))) {
-            faseAtual = 2;
-            carregarFase(
-                faseAtual, mapa, &inicioCicloPortoes, &infoMapa, &player, &kits, &totalKits, &kitsPendentes,
+            if (carregarFase(
+                2, mapa, &inicioCicloPortoes, &infoMapa, &player, &kits, &totalKits, &kitsPendentes,
                 &zumbis, &totalZumbis, &gameOver, &vitoriaFase, &jogoConcluido,
                 &tempoRestanteFase, false
-            );
+            )) {
+                faseAtual = 2;
+            }
         }
 
         if (IsKeyPressed(KEY_F3) ||
             (IsKeyDown(KEY_LEFT_CONTROL) && IsKeyDown(KEY_LEFT_SHIFT) && IsKeyPressed(KEY_THREE))) {
-            faseAtual = 3;
-            carregarFase(
-                faseAtual, mapa, &inicioCicloPortoes, &infoMapa, &player, &kits, &totalKits, &kitsPendentes,
+            if (carregarFase(
+                3, mapa, &inicioCicloPortoes, &infoMapa, &player, &kits, &totalKits, &kitsPendentes,
                 &zumbis, &totalZumbis, &gameOver, &vitoriaFase, &jogoConcluido,
                 &tempoRestanteFase, false
-            );
+            )) {
+                faseAtual = 3;
+            }
         }
 
         portoesAbertos = atualizarPortoesPorTempo(inicioCicloPortoes);
@@ -422,12 +406,13 @@ int main(void) {
                 }
             }
         } else if (vitoriaFase && (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE))) {
-            faseAtual++;
-            carregarFase(
-                faseAtual, mapa, &inicioCicloPortoes, &infoMapa, &player, &kits, &totalKits, &kitsPendentes,
+            if (carregarFase(
+                faseAtual + 1, mapa, &inicioCicloPortoes, &infoMapa, &player, &kits, &totalKits, &kitsPendentes,
                 &zumbis, &totalZumbis, &gameOver, &vitoriaFase, &jogoConcluido,
                 &tempoRestanteFase, true
-            );
+            )) {
+                faseAtual++;
+            }
         }
 
         drawmapa(mapa, portoesAbertos);
