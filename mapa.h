@@ -4,6 +4,7 @@
 typedef struct {
     int linhas;
     int colunas;
+    int tempoLimiteSegundos;
     char **celulas; // matriz que representa as celulas do mapa, celulas[linhas][colunas]
 } Mapa;
 
@@ -12,7 +13,7 @@ typedef struct {
     int coluna; // representa o indice do x(coluna) no mapa
 } Posicao;
 
-// carregar o mapa a partir de um arquivo de texto. Com tamanhos de até 20x40 LxC
+// Carrega o limite em segundos da primeira linha e as 20 linhas de 40 caracteres.
 // Retorna um ponteiro para o mapa carregado ou NULL em caso de erro.
 Mapa* carregarMapa(const char* arquivo);
 
