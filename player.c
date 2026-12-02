@@ -4,8 +4,8 @@
 #include <string.h>
 #include <ctype.h>
 
-// Tempo de espera entre passos conforme a carga
-float obterIntervaloPasso(int quantidadeKits) {
+// Função interna para descobrir o tempo de espera conforme a carga
+static float obterIntervaloPasso(int quantidadeKits) {
     switch (quantidadeKits) {
         case 0: return 0.25f; // Vazio: 4 blocos/s
         case 1: return 0.33f; // 1 kit: ~3 blocos/s
@@ -15,74 +15,89 @@ float obterIntervaloPasso(int quantidadeKits) {
     }
 }
 
-void inicializarPlayer(Entregador *player, Mapa *mapa) {
+void inicializarPlayer(Entregador *player, char mapa[MAPA_LINHAS][MAPA_COLUNAS], Kit **kits, int *totalKits) {
+    // 1. Valores iniciais padrão do jogador
     player->vidas = 3;
+    player->pontos = 0;
+    player->topo = -1; // Pilha vazia
     player->tempo_acumulado = 0.0f;
     strcpy(player->mensagem_status, "Use WASD ou Setas para andar");
 
-    for (int i = 0; i < mapa->linhas; i++) {
-        for (int j = 0; j < mapa->colunas; j++) {
-            if (mapa->celulas[i][j] == 'P') {
+    // 2. Primeiro contamos quantos kits existem no mapa para fazer malloc exato
+    int contagemKits = 0;
+    for (int i = 0; i < MAPA_LINHAS; i++) {
+        for (int j = 0; j < MAPA_COLUNAS; j++) {
+            char c = mapa[i][j];
+            if (c == 'a' || c == 'b' || c == 'c') {
+                contagemKits++;
+            } else if (c == 'P') {
                 player->pos_inicial = (Posicao){i, j};
                 player->pos_atual = (Posicao){i, j};
                 player->pos_anterior = (Posicao){i, j};
-                // limpa o 'P' do terreno para não deixar rastro fixo
-                mapa->celulas[i][j] = ' ';
+                // IMPORTANTE: limpa o 'P' do terreno para não deixar rastro fixo
+                mapa[i][j] = ' ';
             }
         }
     }
-}
 
-bool Criar_Kits(Kit **kits, int total, Mapa *mapa) {
-    *kits = NULL;
-    if (total <= 0) {
-        return true;
-    }
+    *totalKits = contagemKits;
 
-    *kits = malloc((size_t)total * sizeof(Kit));
-    if (!*kits) {
-        return false;
-    }
-
-    int idx = 0;
-    for (int i = 0; i < mapa->linhas && idx < total; i++) {
-        for (int j = 0; j < mapa->colunas && idx < total; j++) {
-            const char c = mapa->celulas[i][j];
-            if (c == 'a' || c == 'b' || c == 'c') {
-                (*kits)[idx] = (Kit){idx, c, {i, j}, KIT_NO_CHAO};
-                idx++;
-                // a letra sai do terreno; o kit é desenhado pelo vetor dinâmico
-                mapa->celulas[i][j] = ' ';
+    // 3. Aloca dinamicamente o vetor de kits
+    if (contagemKits > 0) {
+        *kits = (Kit *)malloc(contagemKits * sizeof(Kit));
+        int idx = 0;
+        for (int i = 0; i < MAPA_LINHAS; i++) {
+            for (int j = 0; j < MAPA_COLUNAS; j++) {
+                char c = mapa[i][j];
+                if (c == 'a' || c == 'b' || c == 'c') {
+                    (*kits)[idx].id = idx;
+                    (*kits)[idx].tipo = c;
+                    (*kits)[idx].pos_original = (Posicao){i, j};
+                    (*kits)[idx].estado = KIT_NO_CHAO;
+                    idx++;
+                    // Também tiramos a letra do terreno; ela será desenhada pelo vetor dinâmico!
+                    mapa[i][j] = ' ';
+                }
             }
         }
+    } else {
+        *kits = NULL;
     }
-    return true;
 }
 
-void Liberar_Kits(Kit *kits) {
-    free(kits);
+void liberarKits(Kit *kits) {
+    if (kits != NULL) {
+        free(kits);
+    }
 }
 
-void atualizarMovimentoPlayer(Entregador *player, const PilhaKits *pilha, const Mapa *mapa,
-                              Comandos comandos, bool portoesAbertos, float deltaTime) {
+void atualizarMovimentoPlayer(Entregador *player, char mapa[MAPA_LINHAS][MAPA_COLUNAS], bool portoesAbertos, float deltaTime) {
     // Acumula o tempo decorrido desde o último frame
     player->tempo_acumulado += deltaTime;
 
     // Descobre quantos kits estão na mochila (topo + 1) para calcular a velocidade
-    int qtdKits = pilha->topo + 1;
+    int qtdKits = player->topo + 1;
     float intervaloNecessario = obterIntervaloPasso(qtdKits);
 
-    int dLinha = comandos.dLinha;
-    int dColuna = comandos.dColuna;
+    // Verifica qual direção o jogador quer ir (sem diagonal, prioridade: Cima > Baixo > Esquerda > Direita)
+    int dLinha = 0;
+    int dColuna = 0;
 
-    // O acumulador nunca passa do intervalo (mesmo empurrando uma parede),
-    // para que o valor salvo em arquivo seja sempre limitado
-    if (player->tempo_acumulado > intervaloNecessario) {
-        player->tempo_acumulado = intervaloNecessario;
+    if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W)) {
+        dLinha = -1;
+    } else if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S)) {
+        dLinha = 1;
+    } else if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A)) {
+        dColuna = -1;
+    } else if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D)) {
+        dColuna = 1;
     }
 
     // Se nenhuma tecla de direção está pressionada, permite andar imediatamente no próximo toque
     if (dLinha == 0 && dColuna == 0) {
+        if (player->tempo_acumulado > intervaloNecessario) {
+            player->tempo_acumulado = intervaloNecessario;
+        }
         return;
     }
 
@@ -96,7 +111,7 @@ void atualizarMovimentoPlayer(Entregador *player, const PilhaKits *pilha, const 
             return;
         }
 
-        char celulaDestino = mapa->celulas[novaLinha][novaColuna];
+        char celulaDestino = mapa[novaLinha][novaColuna];
 
         // 2. Checa colisão com parede '#'
         if (celulaDestino == '#') {
@@ -120,8 +135,12 @@ void atualizarMovimentoPlayer(Entregador *player, const PilhaKits *pilha, const 
     }
 }
 
-void interagirComMapa(Entregador *player, PilhaKits *pilha, const Mapa *mapa, Kit *kits,
-                      int totalKits, int *pontos, int *kitsPendentes) {
+void interagirComMapa(Entregador *player, char mapa[MAPA_LINHAS][MAPA_COLUNAS], Kit *kits, int totalKits, int *kitsPendentes) {
+    // Só executa uma vez por aperto da tecla ESPAÇO
+    if (!IsKeyPressed(KEY_SPACE)) {
+        return;
+    }
+
     int lin = player->pos_atual.linha;
     int col = player->pos_atual.coluna;
 
@@ -132,9 +151,9 @@ void interagirComMapa(Entregador *player, PilhaKits *pilha, const Mapa *mapa, Ki
             kits[i].pos_original.coluna == col) {
 
             // Verifica se a pilha ainda tem espaço (máximo 3: índices 0, 1, 2)
-            if (pilha->topo < CAPACIDADE_PILHA - 1) {
-                pilha->topo++;
-                pilha->ids[pilha->topo] = kits[i].id; // Push na pilha!
+            if (player->topo < CAPACIDADE_PILHA - 1) {
+                player->topo++;
+                player->pilha[player->topo] = kits[i].id; // Push na pilha!
                 kits[i].estado = KIT_TRANSPORTADO;
                 strcpy(player->mensagem_status, TextFormat("Kit '%c' coletado!", kits[i].tipo));
             } else {
@@ -145,22 +164,22 @@ void interagirComMapa(Entregador *player, PilhaKits *pilha, const Mapa *mapa, Ki
     }
 
     // --- CASO 2: Verificar se o jogador está sobre um ABRIGO ('A', 'B' ou 'C') ---
-    char celulaAtual = mapa->celulas[lin][col];
+    char celulaAtual = mapa[lin][col];
     if (celulaAtual == 'A' || celulaAtual == 'B' || celulaAtual == 'C') {
-        if (pilha->topo == -1) {
+        if (player->topo == -1) {
             strcpy(player->mensagem_status, "Mochila vazia!");
             return;
         }
 
         // Olha apenas o kit no TOPO da pilha
-        int idKitTopo = pilha->ids[pilha->topo];
+        int idKitTopo = player->pilha[player->topo];
         char tipoEsperado = (char)tolower(celulaAtual); // 'A' -> 'a', 'B' -> 'b', 'C' -> 'c'
 
         if (kits[idKitTopo].tipo == tipoEsperado) {
             // Entrega correta! Faz Pop da pilha
-            pilha->topo--;
+            player->topo--;
             kits[idKitTopo].estado = KIT_ENTREGUE;
-            *pontos += 100;
+            player->pontos += 100;
             if (*kitsPendentes > 0) {
                 (*kitsPendentes)--;
             }
@@ -172,17 +191,17 @@ void interagirComMapa(Entregador *player, PilhaKits *pilha, const Mapa *mapa, Ki
     }
 }
 
-void resetarPlayerAposDano(Entregador *player, PilhaKits *pilha, Kit *kits) {
+void resetarPlayerAposDano(Entregador *player, Kit *kits) {
     // Volta para posição inicial
     player->pos_atual = player->pos_inicial;
     player->pos_anterior = player->pos_inicial;
     player->tempo_acumulado = 0.0f;
 
     // Esvazia a pilha devolvendo os kits transportados para suas posições originais no chão
-    while (pilha->topo >= 0) {
-        int idKit = pilha->ids[pilha->topo];
+    while (player->topo >= 0) {
+        int idKit = player->pilha[player->topo];
         kits[idKit].estado = KIT_NO_CHAO;
-        pilha->topo--;
+        player->topo--;
     }
     strcpy(player->mensagem_status, "Atingido! Kits devolvidos.");
 }

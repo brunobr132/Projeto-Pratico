@@ -4,16 +4,10 @@
 
 #define RAIO_PERSEGUICAO 5 // Só persegue quando o jogador estiver a até 5 blocos de distância
 
-// Deslocamento das 4 direcoes: 0 = Cima, 1 = Baixo, 2 = Esquerda, 3 = Direita
-static Posicao deslocamento(int dir) {
-    switch (dir) {
-        case 0: return (Posicao){-1, 0};
-        case 1: return (Posicao){1, 0};
-        case 2: return (Posicao){0, -1};
-        case 3: return (Posicao){0, 1};
-        default: return (Posicao){0, 0};
-    }
-}
+// Vetores de deslocamento para as 4 direcoes:
+// 0 = Cima, 1 = Baixo, 2 = Esquerda, 3 = Direita
+static const int dLin[4] = {-1, 1, 0, 0};
+static const int dCol[4] = {0, 0, -1, 1};
 
 static int direcaoOposta(int dir) {
     switch (dir) {
@@ -25,11 +19,11 @@ static int direcaoOposta(int dir) {
     }
 }
 
-static bool celulaValidaParaZumbi(int lin, int col, const Mapa *mapa, bool portoesAbertos) {
+static bool celulaValidaParaZumbi(int lin, int col, char mapa[MAPA_LINHAS][MAPA_COLUNAS], bool portoesAbertos) {
     if (lin < 0 || lin >= MAPA_LINHAS || col < 0 || col >= MAPA_COLUNAS) {
         return false;
     }
-    char c = mapa->celulas[lin][col];
+    char c = mapa[lin][col];
     if (c == '#') {
         return false;
     }
@@ -70,7 +64,7 @@ static int escolherDirecaoInteligente(
     const Zumbi *zumbis,
     int totalZumbis,
     Posicao alvoPlayer,
-    const Mapa *mapa,
+    char mapa[MAPA_LINHAS][MAPA_COLUNAS],
     bool portoesAbertos
 ) {
     int oposta = direcaoOposta(z->direcao);
@@ -89,8 +83,8 @@ static int escolherDirecaoInteligente(
     int todasValidas[4], qtdTodas = 0;
 
     for (int d = 0; d < 4; d++) {
-        int nl = z->pos_atual.linha + deslocamento(d).linha;
-        int nc = z->pos_atual.coluna + deslocamento(d).coluna;
+        int nl = z->pos_atual.linha + dLin[d];
+        int nc = z->pos_atual.coluna + dCol[d];
 
         if (!celulaValidaParaZumbi(nl, nc, mapa, portoesAbertos)) {
             continue;
@@ -132,8 +126,8 @@ static int escolherDirecaoInteligente(
 
         for (int i = 0; i < qtdPool; i++) {
             int d = pool[i];
-            int nl = z->pos_atual.linha + deslocamento(d).linha;
-            int nc = z->pos_atual.coluna + deslocamento(d).coluna;
+            int nl = z->pos_atual.linha + dLin[d];
+            int nc = z->pos_atual.coluna + dCol[d];
             int dist = distanciaManhattan(nl, nc, alvoPlayer.linha, alvoPlayer.coluna);
 
             if (dist < melhorDist) {
@@ -162,21 +156,32 @@ static int escolherDirecaoInteligente(
     return pool[GetRandomValue(0, qtdPool - 1)];
 }
 
-bool Criar_Zumbis(Zumbi **zumbis, int total, Mapa *mapa) {
-    *zumbis = NULL;
-    if (total <= 0) {
-        return true;
+void inicializarZumbis(Zumbi **zumbis, int *totalZumbis, char mapa[MAPA_LINHAS][MAPA_COLUNAS]) {
+    int count = 0;
+    for (int i = 0; i < MAPA_LINHAS; i++) {
+        for (int j = 0; j < MAPA_COLUNAS; j++) {
+            if (mapa[i][j] == 'Z') {
+                count++;
+            }
+        }
     }
 
-    *zumbis = malloc((size_t)total * sizeof(Zumbi));
-    if (!*zumbis) {
-        return false;
+    *totalZumbis = count;
+    if (count <= 0) {
+        *zumbis = NULL;
+        return;
+    }
+
+    *zumbis = (Zumbi *)malloc(count * sizeof(Zumbi));
+    if (!(*zumbis)) {
+        *totalZumbis = 0;
+        return;
     }
 
     int idx = 0;
-    for (int i = 0; i < mapa->linhas && idx < total; i++) {
-        for (int j = 0; j < mapa->colunas && idx < total; j++) {
-            if (mapa->celulas[i][j] == 'Z') {
+    for (int i = 0; i < MAPA_LINHAS; i++) {
+        for (int j = 0; j < MAPA_COLUNAS; j++) {
+            if (mapa[i][j] == 'Z') {
                 (*zumbis)[idx].pos_inicial = (Posicao){i, j};
                 (*zumbis)[idx].pos_atual = (Posicao){i, j};
                 (*zumbis)[idx].pos_anterior = (Posicao){i, j};
@@ -184,22 +189,23 @@ bool Criar_Zumbis(Zumbi **zumbis, int total, Mapa *mapa) {
                 (*zumbis)[idx].tempo_acumulado = 0.0f;
                 idx++;
 
-                // Limpa o 'Z' do terreno para os zumbis andarem sem deixar rastro
-                mapa->celulas[i][j] = ' ';
+                // Limpa 'Z' da matriz do mapa para que os zumbis andem livremente sem deixar rastro
+                mapa[i][j] = ' ';
             }
         }
     }
-    return true;
 }
 
-void Liberar_Zumbis(Zumbi *zumbis) {
-    free(zumbis);
+void liberarZumbis(Zumbi *zumbis) {
+    if (zumbis != NULL) {
+        free(zumbis);
+    }
 }
 
 void atualizarZumbis(
     Zumbi *zumbis,
     int totalZumbis,
-    const Mapa *mapa,
+    char mapa[MAPA_LINHAS][MAPA_COLUNAS],
     bool portoesAbertos,
     Posicao alvoPlayer,
     float deltaTime
@@ -217,8 +223,8 @@ void atualizarZumbis(
 
             if (dir != -1) {
                 zumbis[i].pos_anterior = zumbis[i].pos_atual;
-                zumbis[i].pos_atual.linha += deslocamento(dir).linha;
-                zumbis[i].pos_atual.coluna += deslocamento(dir).coluna;
+                zumbis[i].pos_atual.linha += dLin[dir];
+                zumbis[i].pos_atual.coluna += dCol[dir];
             } else {
                 zumbis[i].pos_anterior = zumbis[i].pos_atual;
             }
@@ -239,8 +245,7 @@ void resetarZumbisAposDano(Zumbi *zumbis, int totalZumbis) {
     }
 }
 
-bool verificarColisaoZumbis(Entregador *player, PilhaKits *pilha, int *pontos, Kit *kits,
-                            Zumbi *zumbis, int totalZumbis) {
+bool verificarColisaoZumbis(Entregador *player, Kit *kits, Zumbi *zumbis, int totalZumbis) {
     if (!player || !zumbis || totalZumbis <= 0) return false;
 
     for (int i = 0; i < totalZumbis; i++) {
@@ -254,9 +259,9 @@ bool verificarColisaoZumbis(Entregador *player, PilhaKits *pilha, int *pontos, K
 
         if (mesmaCelula || cruzaram) {
             player->vidas -= 1;
-            *pontos -= 50;
-            if (*pontos < 0) {
-                *pontos = 0;
+            player->pontos -= 50;
+            if (player->pontos < 0) {
+                player->pontos = 0;
             }
 
             if (player->vidas <= 0) {
@@ -265,7 +270,7 @@ bool verificarColisaoZumbis(Entregador *player, PilhaKits *pilha, int *pontos, K
             }
 
             // Ainda tem vidas: devolve kits da pilha ao chao e reseta jogador e zumbis
-            resetarPlayerAposDano(player, pilha, kits);
+            resetarPlayerAposDano(player, kits);
             resetarZumbisAposDano(zumbis, totalZumbis);
             return false;
         }
