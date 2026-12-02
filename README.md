@@ -8,12 +8,6 @@ e para rodar ele "./jogo.exe"
 
  para trocar o mapa o  atalho e F1-F3 ou Ctrl+Shitf+1-3
 
-Cada arquivo de fase (`mapa1.txt`, `mapa2.txt` e `mapa3.txt`) começa com o limite
-de evacuação em segundos, como inteiro positivo, seguido por 20 linhas de 40
-caracteres. A fase usa esse limite no cronômetro; se o arquivo necessário não
-puder ser carregado, o erro é informado e o jogo não substitui o mapa por um
-mapa padrão.
-
 
 ## João:
 
