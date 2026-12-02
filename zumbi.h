@@ -3,7 +3,7 @@
 
 #include <stdbool.h>
 #include "mapa.h"   // Posicao { int linha; int coluna; }
-#include "player.h" // Entregador, Kit, PilhaKits
+#include "player.h" // Entregador, Kit, MAPA_LINHAS, MAPA_COLUNAS
 
 #define INTERVALO_PASSO_ZUMBI 0.50f // 2 blocos por segundo (0.5s por celula)
 
@@ -15,18 +15,17 @@ typedef struct {
     float tempo_acumulado;
 } Zumbi;
 
-// Aloca o vetor de 'total' zumbis a partir dos 'Z' do mapa (removendo-os do terreno).
-// Retorna false se faltar memória.
-bool Criar_Zumbis(Zumbi **zumbis, int total, Mapa *mapa);
+// Aloca dinamicamente os zumbis encontrados com 'Z' no mapa e limpa 'Z' da matriz do terreno
+void inicializarZumbis(Zumbi **zumbis, int *totalZumbis, char mapa[MAPA_LINHAS][MAPA_COLUNAS]);
 
 // Libera o vetor dinâmico de zumbis
-void Liberar_Zumbis(Zumbi *zumbis);
+void liberarZumbis(Zumbi *zumbis);
 
 // Atualiza o movimento dos zumbis perseguindo alvoPlayer a cada 0.5s
 void atualizarZumbis(
     Zumbi *zumbis,
     int totalZumbis,
-    const Mapa *mapa,
+    char mapa[MAPA_LINHAS][MAPA_COLUNAS],
     bool portoesAbertos,
     Posicao alvoPlayer,
     float deltaTime
@@ -35,8 +34,7 @@ void atualizarZumbis(
 // Verifica colisao (mesma celula ou cruzamento) entre o jogador e qualquer zumbi.
 // Se houver colisao, aplica dano (-1 vida), devolve kits da pilha ao chao e reseta posicoes.
 // Retorna true se o jogador perdeu todas as vidas (Game Over).
-bool verificarColisaoZumbis(Entregador *player, PilhaKits *pilha, int *pontos, Kit *kits,
-                            Zumbi *zumbis, int totalZumbis);
+bool verificarColisaoZumbis(Entregador *player, Kit *kits, Zumbi *zumbis, int totalZumbis);
 
 // Reseta todos os zumbis para pos_inicial e zera o temporizador de 0.5s
 void resetarZumbisAposDano(Zumbi *zumbis, int totalZumbis);
