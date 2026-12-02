@@ -1,14 +1,15 @@
-#ifndef mapa_h
-#define mapa_h
+#ifndef MAPA_H
+#define MAPA_H
 
 #include <stdbool.h>
 
 #define MAPA_LINHAS 20
 #define MAPA_COLUNAS 40
 
+// Posicao usada pelo entregador, pelos zumbis e pelos kits
 typedef struct {
-    int linha; // representa o indice do y(linha) no mapa
-    int coluna; // representa o indice do x(coluna) no mapa
+    int linha;  // indice y (linha) no mapa
+    int coluna; // indice x (coluna) no mapa
 } Posicao;
 
 typedef struct {
@@ -18,9 +19,17 @@ typedef struct {
     char **celulas; // matriz dinamica: celulas[linha][coluna]
 } Mapa;
 
-// Desenhar o mapa na tela usando ncurses.
+// Aloca a matriz (preenchida com espacos). Retorna NULL se faltar memoria.
+Mapa *Criar_Mapa(int linhas, int colunas);
 
+// Libera a matriz e a estrutura. Aceita NULL.
+void Liberar_Mapa(Mapa *mapa);
 
+// Carrega o limite em segundos da primeira linha e as 20 linhas de 40 caracteres.
+// Retorna um ponteiro para o mapa carregado ou NULL em caso de erro.
+Mapa *carregarMapa(const char *arquivo);
 
+// Conta entregadores ('P'), kits ('a', 'b', 'c') e zumbis ('Z') do mapa
+void Contar_Entidades_Mapa(const Mapa *mapa, int *totalEntregadores, int *totalKits, int *totalZumbis);
 
-#endif // mapa_h
+#endif // MAPA_H

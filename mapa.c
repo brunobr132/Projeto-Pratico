@@ -111,6 +111,7 @@ Mapa *carregarMapa(const char *arquivo) {
         fclose(f);
         return NULL;
     }
+    m->tempoLimiteSegundos = (int)tempoLimite;
 
     for (int i = 0; i < m->linhas; i++) {
         char linha[MAPA_COLUNAS + 2];
@@ -133,15 +134,6 @@ Mapa *carregarMapa(const char *arquivo) {
         memcpy(m->celulas[i], linha, len); // o restante ja esta com espacos
     }
 
-// liberarMapa: liberar a memoria alocada para o mapa
-void liberarMapa(Mapa *mapa){
-    if (!mapa) return; // retorna se o mapa for NULL
-    if (mapa->celulas) {
-        for (int i = 0; i < mapa->linhas; i++) {
-            free(mapa->celulas[i]);
-        }
-        free(mapa->celulas);
-    } free(mapa);
+    fclose(f);
+    return m;
 }
-
-// inicializarJogo: monta o nome mapa<N>.txt e chama carregarMapa
