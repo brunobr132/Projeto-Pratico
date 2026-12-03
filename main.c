@@ -1,3 +1,4 @@
+// Loop principal e integracao entre os modulos
 #include "raylib.h"
 #include "desenho.h"
 #include "menu.h"
@@ -48,7 +49,6 @@ int main(void) {
     InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "RESIDENT EVIL");
     SetTargetFPS(60);
     InitAudioDevice();
-    inicioCicloPortoes = (float)GetTime();
     SetRandomSeed((unsigned int)GetTime());
 
     while (!menu.sair && !WindowShouldClose()) {
@@ -63,46 +63,14 @@ int main(void) {
         if (partida.mapa) {
             Desenhar_Partida(&partida);
         }
-
-        if (jogoConcluido) {
-            DrawRectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, (Color){0, 0, 0, 185});
-            DrawText(
-                "TODAS AS FASES CONCLUIDAS!",
-                SCREEN_WIDTH / 2 - 180,
-                SCREEN_HEIGHT / 2 - 30,
-                26,
-                GOLD
-            );
-            DrawText(
-                TextFormat("Pontuacao final: %06d | ESC para sair", player.pontos),
-                SCREEN_WIDTH / 2 - 185,
-                SCREEN_HEIGHT / 2 + 10,
-                16,
-                RAYWHITE
-            );
+        if (menu.tela != GAMEPLAY) {
+            Desenhar_Menu(&menu, &partida);
         }
-
-        int minutos = (int)tempoRestanteFase / 60;
-        int segundos = (int)tempoRestanteFase % 60;
-
-        desenharHUD(player.vidas, player.pontos, faseAtual, kitsPendentes, textoCarga,
-                   player.topo + 1, 3, portoesAbertos ? 4 : 0, 4,
-                   minutos, segundos);
-
-        DrawText(
-            TextFormat("PORTAO D: %s (%.1fs)",
-                       portoesAbertos ? "ABERTO" : "FECHADO",
-                       tempoRestantePortoes(inicioCicloPortoes, portoesAbertos)),
-            10,
-            GetScreenHeight() - HUD_HEIGHT - 20,
-            12,
-            portoesAbertos ? GREEN : RED
-        );
         EndDrawing();
     }
 
-    liberarKits(kits);
-    liberarZumbis(zumbis);
+    Liberar_Partida(&partida);
+    CloseAudioDevice();
     CloseWindow();
     return 0;
 }
